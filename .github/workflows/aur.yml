@@ -1,0 +1,119 @@
+name: Publish AUR
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "仅验证最新正式版和 AUR 推送权限，不写入包仓库"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-aur
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: >-
+      github.repository == 'lingsamuel/zsh-segment' &&
+      ((github.event_name == 'release' && !github.event.release.prerelease) ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - name: 确定正式版标签
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          tag=${RELEASE_TAG:-$(gh release view --json tagName --jq .tagName)}
+          [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ steps.release.outputs.tag }}
+          persist-credentials: false
+
+      - name: 下载发行包并核对三份归档的 SHA256
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          version=${TAG#v}
+          dir="target/dist/$version"
+          gh release download "$TAG" --dir "$dir" \
+            --pattern 'SHA256SUMS' --pattern "zsh-segment-$version-*.tar.gz"
+          cd "$dir"
+          sha256sum "zsh-segment-$version-"{linux-x86_64,linux-aarch64,src}.tar.gz |
+            diff -u SHA256SUMS -
+
+      - name: 在 Arch Linux 中生成配方、构建两份包并测试 ZLE
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          docker run --rm -i -v "$PWD:/build" -w /build -e TAG \
+            archlinux:base-devel bash -euc '
+              pacman -Syu --noconfirm --needed rust zsh python-pexpect
+              useradd --create-home --uid "$(stat -c %u /build)" builder
+              exec runuser -u builder -- bash -euo pipefail
+            ' <<'CHECK'
+          export SRCDEST="$PWD/target/dist/${TAG#v}"
+          make aur
+          for name in zsh-segment zsh-segment-bin; do
+            dir="target/aur/$name"
+            (cd "$dir" && makepkg --noconfirm --clean)
+            mkdir "$dir/root"
+            bsdtar -xf "$dir/$name-${TAG#v}-"*.pkg.tar.zst -C "$dir/root"
+            ZSH_SEGMENT_TEST_ROOT="$dir/root/usr/share/zsh/plugins/zsh-segment" python3 -B tests/zle.py
+          done
+          CHECK
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aur-recipes
+          path: |
+            target/aur/*/PKGBUILD
+            target/aur/*/.SRCINFO
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: aur
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: aur-recipes
+          path: recipes
+      - name: 验证远端版本并同步 AUR
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          TAG: ${{ needs.verify.outputs.tag }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          key=$AUR_SSH_PRIVATE_KEY
+          unset AUR_SSH_PRIVATE_KEY
+          eval "$(ssh-agent -s)"
+          trap 'ssh-agent -k >/dev/null' EXIT
+          ssh-add - <<< "$key"
+          unset key
+          export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$PWD/.github/aur_known_hosts -o ConnectTimeout=15 -o ServerAliveInterval=10 -o ServerAliveCountMax=3"
+          bash .github/scripts/publish-aur.sh "$TAG" "$DRY_RUN"

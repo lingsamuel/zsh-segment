@@ -63,4 +63,4 @@
 1. 核对 Cargo.toml 和 Cargo.lock 的版本，运行 `make check`、`make test`。变更 Rust 工具链或词典依赖时同步核对 `licenses/` 中的许可文本。
 2. 安装 Zig、cargo-zigbuild 和 Rust 的 `x86_64-unknown-linux-musl`、`aarch64-unknown-linux-musl` 目标后运行 `make dist`。输出在 `target/dist/<版本>/`，包含两份预编译包、一份源码包及 SHA256SUMS。分发文件仅包含运行或重新构建所需内容、许可与使用说明。
 3. 用 `make aur` 根据同一批文件生成两套 PKGBUILD 和 .SRCINFO。用 makepkg 验证构建，在隔离目录解包后设置 `ZSH_SEGMENT_TEST_ROOT` 指向待测插件目录，运行 `python3 -B tests/zle.py`。ARM64 可在原生主机或 QEMU 中验证服务。
-4. 向 GitHub 发布同一提交的分支、注解标签和 Release 附件。检查 AUR 配方中的下载链接与发布文件一致，然后分别提交 `target/aur/zsh-segment` 和 `target/aur/zsh-segment-bin` 里的 PKGBUILD 和 .SRCINFO。
+4. 推送分支和注解标签，用 GitHub 网页或本地 `gh release create` 同时发布正式版和四个附件。由 GitHub Actions 更新两个 AUR 包，见 [AUR 发布流程](aur-release.md)。
