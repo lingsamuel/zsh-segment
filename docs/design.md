@@ -55,3 +55,12 @@
 - `make check` 检查 Rust 格式、Clippy 和 Zsh 语法。
 - `make test` 运行 Rust 和 ZLE 测试。集成测试使用 Linux、Python 3.11 以上及 pexpect，在项目的 `target` 下隔离运行。可用环境变量 `ZSH_AUTOSUGGESTIONS` 指定自动建议插件脚本，找不到时仅跳过该项。
 - `make bench` 在 ZLE 内测量向左移动，分别报告首次调用、改变输入和重复移动的耗时，包含 widget 调度，不含终端重绘。
+
+## 发行与安装路径
+
+插件统一通过自身目录下的 `bin/zsh-segment` 启动服务。源码树中的相对链接指向 Cargo 构建结果，便携包在同一位置存放静态链接的可执行文件。Arch 包把服务安装到 `/usr/lib/zsh-segment`，使用相对链接从插件目录访问，不向 PATH 添加命令。安装包不改用户的 `.zshrc`。
+
+1. 核对 Cargo.toml 和 Cargo.lock 的版本，运行 `make check`、`make test`。变更 Rust 工具链或词典依赖时同步核对 `licenses/` 中的许可文本。
+2. 安装 Zig、cargo-zigbuild 和 Rust 的 `x86_64-unknown-linux-musl`、`aarch64-unknown-linux-musl` 目标后运行 `make dist`。输出在 `target/dist/<版本>/`，包含两份预编译包、一份源码包及 SHA256SUMS。分发文件仅包含运行或重新构建所需内容、许可与使用说明。
+3. 用 `make aur` 根据同一批文件生成两套 PKGBUILD 和 .SRCINFO。用 makepkg 验证构建，在隔离目录解包后设置 `ZSH_SEGMENT_TEST_ROOT` 指向待测插件目录，运行 `python3 -B tests/zle.py`。ARM64 可在原生主机或 QEMU 中验证服务。
+4. 向 GitHub 发布同一提交的分支、注解标签和 Release 附件。检查 AUR 配方中的下载链接与发布文件一致，然后分别提交 `target/aur/zsh-segment` 和 `target/aur/zsh-segment-bin` 里的 PKGBUILD 和 .SRCINFO。

@@ -12,7 +12,7 @@ _zsh_segment_forget() {
 # 首次使用或旧进程退出时启动。多个 shell 竞争启动由服务的目录锁裁决。
 _zsh_segment_connect() {
   local dir=${XDG_RUNTIME_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}}/zsh-segment
-  local socket=$dir/v1.sock binary=$_zsh_segment_root/target/release/zsh-segment
+  local socket=$dir/v1.sock binary=$_zsh_segment_root/bin/zsh-segment
   local -i attempt
   for (( attempt=0; attempt<=100; attempt++ )); do
     # zselect 的等待单位为百分之一秒。已有进程直接连接，冷启动最多等一秒。

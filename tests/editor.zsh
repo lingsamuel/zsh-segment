@@ -7,7 +7,7 @@ WORDCHARS=$TEST_WORDCHARS
 if [[ -n $TEST_SUGGEST_PLUGIN ]]; then
   source "$TEST_SUGGEST_PLUGIN"
 fi
-source ./zsh-segment.plugin.zsh
+source "$TEST_PLUGIN/zsh-segment.plugin.zsh"
 if [[ -n $TEST_SUGGEST_PLUGIN ]]; then
   _zsh_autosuggest_bind_widgets
 fi

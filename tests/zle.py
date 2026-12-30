@@ -15,7 +15,8 @@ import unittest
 import pexpect
 
 ROOT = Path(__file__).resolve().parents[1]
-BIN = ROOT / "target/release/zsh-segment"
+PLUGIN = Path(os.environ.get("ZSH_SEGMENT_TEST_ROOT", ROOT)).resolve()
+BIN = PLUGIN / "bin/zsh-segment"
 SUGGEST = Path(os.environ.get("ZSH_AUTOSUGGESTIONS", Path.home() /
                ".oh-my-zsh/custom/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh"))
 
@@ -69,7 +70,8 @@ def open_editor(runtime, line, *, words="", suggestion="", bench=False):
     left, _, right = line.partition("│")
     with TemporaryDirectory(dir=runtime) as home:
         env = dict(PATH=os.environ["PATH"], LANG="C.UTF-8", TERM="xterm-256color",
-                   HOME=home, XDG_RUNTIME_DIR=str(runtime), TEST_LEFT=left, TEST_RIGHT=right,
+                   HOME=home, XDG_RUNTIME_DIR=str(runtime), TEST_PLUGIN=str(PLUGIN),
+                   TEST_LEFT=left, TEST_RIGHT=right,
                    TEST_WORDCHARS=words, TEST_SUGGESTION=suggestion,
                    TEST_SUGGEST_PLUGIN=str(SUGGEST) if suggestion else "",
                    TEST_BENCH="1" if bench else "")
