@@ -62,10 +62,11 @@ jobs:
         env:
           TAG: ${{ steps.release.outputs.tag }}
         run: |
-          docker run --rm -i -v "$PWD:/build" -w /build -e TAG \
+          # 旧版发布标签的 make aur 依赖标准仓库目录名。
+          docker run --rm -i -v "$PWD:/build/zsh-segment" -w /build/zsh-segment -e TAG \
             archlinux:base-devel bash -euc '
               pacman -Syu --noconfirm --needed rust zsh python-pexpect
-              useradd --create-home --uid "$(stat -c %u /build)" builder
+              useradd --create-home --uid "$(stat -c %u .)" builder
               exec runuser -u builder -- bash -euo pipefail
             ' <<'CHECK'
           export SRCDEST="$PWD/target/dist/${TAG#v}"

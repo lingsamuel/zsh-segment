@@ -4,7 +4,8 @@
 set -euo pipefail
 
 version=$(cargo pkgid --offline --locked -p zsh-segment)
-version=${version##*#}
+# 工作目录和包名不同时 Cargo 输出 #包名@版本，同名时只输出 #版本。
+version=${version##*[@#]}
 dist="$PWD/target/dist/$version"
 (cd "$dist" && sha256sum --check SHA256SUMS)
 
