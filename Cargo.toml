@@ -1,0 +1,10 @@
+[package]
+name = "zsh-segment"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+description = "Chinese word movement and editing for Zsh"
+publish = false
+
+[dependencies]
+jieba-rs = "0.12.1"
